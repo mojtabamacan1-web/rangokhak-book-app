@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build standalone APK
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -38,14 +38,27 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --platform android --non-interactive
 
-      - name: Build debug APK
+      - name: Configure installable release signing
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle")
+          text = path.read_text()
+          marker = "release {"
+          if marker not in text:
+              raise SystemExit("release build type was not found")
+          text = text.replace(marker, marker + "\n            signingConfig signingConfigs.debug", 1)
+          path.write_text(text)
+          PY
+
+      - name: Build standalone release APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rangokhak-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: rangokhak-standalone-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
