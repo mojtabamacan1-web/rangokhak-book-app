@@ -1,48 +1,34 @@
-import { ScrollView, Text, View, TouchableOpacity } from "react-native";
+/* eslint-disable react-hooks/static-components */
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Image } from "expo-image";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FlatList, Pressable, SafeAreaView, StyleSheet, Text, TextInput, useColorScheme, View } from "react-native";
+import book from "@/assets/book-content.json";
 
-import { ScreenContainer } from "@/components/screen-container";
+type Block = (typeof book.blocks)[number];
+type Mode = "home" | "read" | "contents" | "search";
+const gold = "#D6A84A";
+const light = { bg: "#F6F0E5", panel: "#FFFDF8", text: "#17202B", muted: "#6C6B66", line: "#E3D6BE" };
+const dark = { bg: "#101A24", panel: "#172433", text: "#F6F0E5", muted: "#B8B6AF", line: "#304052" };
 
-/**
- * Home Screen - NativeWind Example
- *
- * This template uses NativeWind (Tailwind CSS for React Native).
- * You can use familiar Tailwind classes directly in className props.
- *
- * Key patterns:
- * - Use `className` instead of `style` for most styling
- * - Theme colors: use tokens directly (bg-background, text-foreground, bg-primary, etc.); no dark: prefix needed
- * - Responsive: standard Tailwind breakpoints work on web
- * - Custom colors defined in tailwind.config.js
- */
 export default function HomeScreen() {
-  return (
-    <ScreenContainer className="p-6">
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        <View className="flex-1 gap-8">
-          {/* Hero Section */}
-          <View className="items-center gap-2">
-            <Text className="text-4xl font-bold text-foreground">Welcome</Text>
-            <Text className="text-base text-muted text-center">
-              Edit app/(tabs)/index.tsx to get started
-            </Text>
-          </View>
-
-          {/* Example Card */}
-          <View className="w-full max-w-sm self-center bg-surface rounded-2xl p-6 shadow-sm border border-border">
-            <Text className="text-lg font-semibold text-foreground mb-2">NativeWind Ready</Text>
-            <Text className="text-sm text-muted leading-relaxed">
-              Use Tailwind CSS classes directly in your React Native components.
-            </Text>
-          </View>
-
-          {/* Example Button */}
-          <View className="items-center">
-            <TouchableOpacity className="bg-primary px-6 py-3 rounded-full active:opacity-80">
-              <Text className="text-background font-semibold">Get Started</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </ScrollView>
-    </ScreenContainer>
-  );
+  const palette = useColorScheme() === "dark" ? dark : light;
+  const [mode, setMode] = useState<Mode>("home");
+  const [query, setQuery] = useState("");
+  const [fontSize, setFontSize] = useState(18);
+  const [bookmarks, setBookmarks] = useState<number[]>([]);
+  const listRef = useRef<FlatList<Block>>(null);
+  useEffect(() => { Promise.all([AsyncStorage.getItem("rangokhak.fontSize"), AsyncStorage.getItem("rangokhak.bookmarks")]).then(([size, marks]) => { if (size) setFontSize(Number(size)); if (marks) setBookmarks(JSON.parse(marks)); }); }, []);
+  const chapters = useMemo(() => book.blocks.filter((b) => b.type === "h1" || b.type === "h2"), []);
+  const filtered = useMemo(() => { const q = query.trim().toLowerCase(); return q ? book.blocks.filter((b) => b.text.toLowerCase().includes(q)) : book.blocks; }, [query]);
+  const saveSize = (n: number) => { const value = Math.min(26, Math.max(14, n)); setFontSize(value); AsyncStorage.setItem("rangokhak.fontSize", String(value)); };
+  const toggleBookmark = (id: number) => { const next = bookmarks.includes(id) ? bookmarks.filter((x) => x !== id) : [...bookmarks, id]; setBookmarks(next); AsyncStorage.setItem("rangokhak.bookmarks", JSON.stringify(next)); };
+  const openChapter = (block: Block) => { setMode("read"); const index = book.blocks.findIndex((b) => b.id === block.id); setTimeout(() => listRef.current?.scrollToIndex({ index: Math.max(index, 0), animated: false }), 80); };
+  const Header = () => <View style={[s.header, { backgroundColor: palette.panel, borderBottomColor: palette.line }]}><View style={s.headerTitle}><Text style={[s.eyebrow, { color: gold }]}>از دل خاک تا پیکسل</Text><Text style={[s.appTitle, { color: palette.text }]}>جادوی رنگ و خاک</Text></View><Pressable onPress={() => setMode("home")}><Text style={{ color: palette.text, fontSize: 23 }}>⌂</Text></Pressable></View>;
+  const renderBlock = ({ item }: { item: Block }) => { const heading = item.type === "h1" || item.type === "h2" || item.type === "h3"; return <View style={[s.block, { borderBottomColor: palette.line }]}><View style={s.blockTop}><Pressable onPress={() => toggleBookmark(item.id)}><Text style={[s.bookmark, { color: bookmarks.includes(item.id) ? gold : palette.muted }]}>{bookmarks.includes(item.id) ? "★" : "☆"}</Text></Pressable><Text style={[s.body, { color: palette.text, fontSize: heading ? (item.type === "h1" ? fontSize + 5 : fontSize + 2) : fontSize }, heading && s.heading, item.type === "h1" && s.chapter]}>{item.text}</Text></View></View>; };
+  if (mode === "home") return <SafeAreaView style={[s.safe, { backgroundColor: palette.bg }]}><FlatList data={[{ key: "home" }]} keyExtractor={(x) => x.key} renderItem={() => <View style={s.home}><View style={s.heroTop}><View style={s.heroCopy}><Text style={[s.eyebrow, { color: gold }]}>راهنمای جامع</Text><Text style={[s.heroTitle, { color: palette.text }]}>جادوی رنگ{`\n`}و خاک</Text><Text style={[s.heroSubtitle, { color: palette.muted }]}>طراحی و چاپ دیجیتال بر روی کاشی، سرامیک و پرسلان</Text><Text style={[s.author, { color: palette.text }]}>تألیف: مهندس مجتبی زارع</Text></View><Image source={require("@/assets/book-cover.png")} contentFit="cover" style={s.cover} /></View><View style={[s.quoteCard, { backgroundColor: palette.panel, borderColor: palette.line }]}><Text style={[s.quote, { color: palette.text }]}>«رنگ، در مسیر عبور از پیکسل تا کوره، داستان تازه‌ای پیدا می‌کند.»</Text><Text style={[s.quoteLabel, { color: palette.muted }]}>یک کتاب فنی برای طراحان و اهل صنعت</Text></View><View style={s.actions}><Pressable onPress={() => setMode("read")} style={[s.primaryAction, { backgroundColor: gold }]}><Text style={s.primaryText}>شروع مطالعه</Text><Text style={s.actionArrow}>←</Text></Pressable><Pressable onPress={() => setMode("contents")} style={[s.secondaryAction, { borderColor: gold }]}><Text style={[s.secondaryText, { color: palette.text }]}>فهرست فصل‌ها</Text></Pressable></View><View style={s.quickRow}><Pressable onPress={() => setMode("search")} style={[s.quickCard, { backgroundColor: palette.panel, borderColor: palette.line }]}><Text style={s.quickIcon}>⌕</Text><Text style={[s.quickText, { color: palette.text }]}>جست‌وجو</Text></Pressable><Pressable onPress={() => setMode("read")} style={[s.quickCard, { backgroundColor: palette.panel, borderColor: palette.line }]}><Text style={s.quickIcon}>☆</Text><Text style={[s.quickText, { color: palette.text }]}>نشانک‌ها {bookmarks.length ? `(${bookmarks.length})` : ""}</Text></Pressable><Pressable onPress={() => saveSize(fontSize === 18 ? 22 : 18)} style={[s.quickCard, { backgroundColor: palette.panel, borderColor: palette.line }]}><Text style={s.quickIcon}>Aa</Text><Text style={[s.quickText, { color: palette.text }]}>اندازه متن</Text></Pressable></View></View>} /></SafeAreaView>;
+  if (mode === "contents") return <SafeAreaView style={[s.safe, { backgroundColor: palette.bg }]}><Header /><FlatList data={chapters} keyExtractor={(x) => String(x.id)} contentContainerStyle={s.listContent} renderItem={({ item }) => <Pressable onPress={() => openChapter(item)} style={[s.chapterRow, { borderBottomColor: palette.line }]}><Text style={[s.chapterNumber, { color: gold }]}>›</Text><Text style={[s.chapterLabel, { color: palette.text }]}>{item.text}</Text></Pressable>} ListHeaderComponent={<Text style={[s.sectionTitle, { color: palette.text }]}>فهرست کتاب</Text>} /></SafeAreaView>;
+  const data = mode === "search" ? filtered : book.blocks;
+  return <SafeAreaView style={[s.safe, { backgroundColor: palette.bg }]}><Header /><View style={[s.readerTools, { backgroundColor: palette.panel, borderBottomColor: palette.line }]}>{mode === "search" ? <TextInput autoFocus value={query} onChangeText={setQuery} placeholder="در متن کتاب جست‌وجو کنید" placeholderTextColor={palette.muted} style={[s.searchInput, { color: palette.text, borderColor: palette.line }]} /> : <Text style={[s.readerLabel, { color: palette.muted }]}>متن کامل کتاب</Text>}<View style={s.toolButtons}><Pressable onPress={() => saveSize(fontSize - 1)}><Text style={[s.toolButton, { color: palette.text }]}>−</Text></Pressable><Text style={[s.sizeLabel, { color: palette.muted }]}>{fontSize}</Text><Pressable onPress={() => saveSize(fontSize + 1)}><Text style={[s.toolButton, { color: palette.text }]}>+</Text></Pressable>{mode !== "search" && <Pressable onPress={() => setMode("search")}><Text style={[s.toolButton, { color: gold }]}>⌕</Text></Pressable>}<Pressable onPress={() => setMode("contents")}><Text style={[s.toolButton, { color: gold }]}>☰</Text></Pressable></View></View><FlatList ref={listRef} data={data} keyExtractor={(x) => String(x.id)} renderItem={renderBlock} contentContainerStyle={s.readerContent} initialNumToRender={18} onScrollToIndexFailed={(info) => setTimeout(() => listRef.current?.scrollToIndex({ index: info.index, animated: false }), 200)} ListHeaderComponent={mode === "read" ? <Text style={[s.readerIntro, { color: palette.text }]}>به نام خدا که رنگ را در دل خاک آفرید</Text> : <Text style={[s.searchResult, { color: palette.muted }]}>{filtered.length} نتیجه</Text>} /></SafeAreaView>;
 }
+const s = StyleSheet.create({ safe: { flex: 1 }, home: { padding: 20, paddingTop: 26, paddingBottom: 42 }, heroTop: { flexDirection: "row-reverse", alignItems: "center", gap: 18, marginBottom: 22 }, heroCopy: { flex: 1, alignItems: "flex-end" }, eyebrow: { fontSize: 13, fontWeight: "700", letterSpacing: 1, textAlign: "right" }, heroTitle: { fontSize: 38, lineHeight: 47, fontWeight: "900", textAlign: "right", marginTop: 6 }, appTitle: { fontSize: 19, fontWeight: "900" }, heroSubtitle: { fontSize: 15, lineHeight: 24, textAlign: "right", marginTop: 12 }, author: { fontSize: 14, fontWeight: "700", marginTop: 12, textAlign: "right" }, cover: { width: 142, height: 214, borderRadius: 12 }, quoteCard: { borderWidth: 1, borderRadius: 16, padding: 18, marginBottom: 20 }, quote: { textAlign: "right", fontSize: 17, lineHeight: 29, fontWeight: "600" }, quoteLabel: { textAlign: "right", fontSize: 12, marginTop: 9 }, actions: { gap: 11 }, primaryAction: { borderRadius: 13, paddingVertical: 15, paddingHorizontal: 18, flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" }, primaryText: { color: "#17202B", fontSize: 17, fontWeight: "800" }, actionArrow: { color: "#17202B", fontSize: 22 }, secondaryAction: { borderWidth: 1.5, borderRadius: 13, paddingVertical: 13, alignItems: "center" }, secondaryText: { fontSize: 16, fontWeight: "700" }, quickRow: { flexDirection: "row-reverse", gap: 8, marginTop: 22 }, quickCard: { flex: 1, borderWidth: 1, borderRadius: 13, paddingVertical: 14, alignItems: "center", minHeight: 78 }, quickIcon: { color: gold, fontSize: 24, marginBottom: 4 }, quickText: { fontSize: 12, fontWeight: "700", textAlign: "center" }, header: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 18, paddingVertical: 12, borderBottomWidth: 1 }, headerTitle: { alignItems: "flex-end" }, homeButton: { padding: 6 }, sectionTitle: { textAlign: "right", fontSize: 27, fontWeight: "900", marginBottom: 14 }, listContent: { padding: 20, paddingBottom: 40 }, chapterRow: { flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingVertical: 15, borderBottomWidth: 1 }, chapterNumber: { fontSize: 27, fontWeight: "900" }, chapterLabel: { flex: 1, textAlign: "right", fontSize: 16, lineHeight: 26, fontWeight: "700" }, readerTools: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 15, paddingVertical: 9, borderBottomWidth: 1 }, readerLabel: { fontSize: 14, fontWeight: "700" }, toolButtons: { flexDirection: "row-reverse", alignItems: "center", gap: 12 }, toolButton: { fontSize: 25, fontWeight: "700", paddingHorizontal: 3 }, sizeLabel: { fontSize: 12, minWidth: 18, textAlign: "center" }, searchInput: { flex: 1, textAlign: "right", borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, marginLeft: 12 }, readerContent: { paddingHorizontal: 20, paddingBottom: 50 }, readerIntro: { textAlign: "center", fontSize: 20, fontWeight: "800", paddingVertical: 22 }, searchResult: { textAlign: "right", paddingVertical: 14 }, block: { paddingVertical: 7 }, blockTop: { flexDirection: "row-reverse", alignItems: "flex-start", gap: 8 }, bookmark: { width: 22, fontSize: 20, textAlign: "center", paddingTop: 2 }, body: { flex: 1, textAlign: "right", writingDirection: "rtl", lineHeight: 32 }, heading: { fontWeight: "900", lineHeight: 38, paddingTop: 10, paddingBottom: 6 }, chapter: { color: gold } });
